@@ -1,0 +1,56 @@
+# vault-mcp health check, run every 5 minutes by vault-mcp-health.timer. Alerts through ntfy once on
+# failure and once on recovery (see src/vault_mcp/health.py). Installed by deploy/setup-service-user.sh,
+# which fills in the @...@ placeholders.
+#
+# Needs /etc/vault-mcp/ntfy-topic (root-only, mode 600): systemd hands a copy to this service only.
+
+[Unit]
+Description=vault-mcp health check (alerts via ntfy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vault-mcp
+Group=vault-mcp
+ExecStart=/opt/vault-mcp/venv/bin/vault-mcp health \
+    --service vault-mcp \
+    --tailnet-url http://@HOST@:8765/mcp \
+    --public-host @TS_NAME@ \
+    --state-file /var/lib/vault-mcp-health/state.json \
+    --lockdown-marker /var/lib/vault-mcp/lockdown-active
+# Exit 1 means "a check failed" (already alerted on as needed): not a unit failure.
+SuccessExitStatus=1
+TimeoutStartSec=120
+LoadCredential=ntfy-topic:/etc/vault-mcp/ntfy-topic
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=vault-mcp-health
+StateDirectoryMode=0750
+
+# Read-only everywhere except its own state and the lockdown marker's folder (it clears the marker once
+# Funnel is back on). No access to the vault or anything else in /home.
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vault-mcp
+ProtectHome=yes
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+# Unix sockets for systemctl (D-Bus) and tailscale; IP for the tailnet listener, public DNS over HTTPS,
+# the Funnel relays and ntfy.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -1,0 +1,13 @@
+# Runs vault-mcp-health.service every 5 minutes. `enable --now` runs it once straight away (OnBootSec is
+# long past by then), then every 5 minutes after each run. Enable with:
+#   sudo systemctl enable --now vault-mcp-health.timer
+[Unit]
+Description=vault-mcp health check every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

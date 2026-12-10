@@ -1,0 +1,78 @@
+# vault-mcp as a system service running as the low-privilege user `vault-mcp` (phase 2).
+# Installed by deploy/setup-service-user.sh, which fills in the @...@ placeholders.
+#
+# What the service can touch:
+#   - the vault and its .git, read-write (bind mount below + ACLs): agents write notes where their
+#     write_allow says, and each write is committed (phase 6). global_deny folders, .obsidian/ and
+#     .trash/ are read-only to it through the ACLs as well.
+#   - /etc/vault-mcp (profiles.yaml, tokens.yaml), read-only
+#   - /var/lib/vault-mcp (audit.jsonl), read-write
+# The rest of /home is an empty tmpfs inside the service, so nothing else of @OWNER@'s home is visible.
+
+[Unit]
+Description=Vault MCP server: scoped agent access to @VAULT@ over the tailnet
+After=network-online.target tailscaled.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=vault-mcp
+Group=vault-mcp
+ExecStart=/opt/vault-mcp/venv/bin/vault-mcp serve \
+    --vault @VAULT@ \
+    --config /etc/vault-mcp/profiles.yaml \
+    --tokens /etc/vault-mcp/tokens.yaml \
+    --audit /var/lib/vault-mcp/audit.jsonl \
+    --host @HOST@ --port 8765 \
+    --allowed-host @HOST@:* --allowed-host thinkpad:* --allowed-host @TS_NAME@:*
+# Listens only on the Tailscale address. If tailscale isn't up yet at boot, the bind fails and
+# systemd retries.
+Restart=always
+RestartSec=10
+# `systemctl reload vault-mcp` re-reads profiles.yaml without a restart (it is also re-read by itself
+# within a few seconds of any change).
+ExecReload=/bin/kill -HUP $MAINPID
+# vault-mcp stops within ~5 s even with clients connected (it cancels their open streams);
+# this is only a backstop, so a stuck stop can't keep the service down for systemd's default 90 s.
+TimeoutStopSec=15
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=vault-mcp
+StateDirectoryMode=0750
+UMask=0002
+
+# Filesystem: everything read-only except the state dir and the vault.
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=@VAULT@
+PrivateTmp=true
+PrivateDevices=true
+
+# Privileges and kernel surface.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+# Network: only the tailnet and localhost, both ways. vault-mcp makes no outbound calls today;
+# phase 3 (sign-in with GitHub) will need this widened.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost 100.64.0.0/10 fd7a:115c:a1e0::/48
+
+[Install]
+WantedBy=multi-user.target

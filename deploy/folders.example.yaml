@@ -1,0 +1,12 @@
+# ~/.config/vault-mcp/folders.yaml: which vault-mcp profile a Claude Code session uses, by project.
+# Read by claude-code-vault-headers.sh (Claude Code's headersHelper for the `vault` MCP server). A project
+# listed here also needs its own local-scope `vault` entry, because Claude Code runs the user-wide entry's
+# helper from ~/.claude. See RUNBOOK-phase7.md, "Add a project".
+#
+# Keys are the main checkout of a git repo; its subfolders and worktrees follow it (~/workspace/st-pause is
+# a worktree of sports_trading, so it gets claude-code-sports-trading). Anything not listed, including
+# ~/workspace itself, uses the default claude-code profile.
+# Each listed profile's token lives in ~/.config/vault-mcp/tokens/<profile>.token (mode 600).
+
+~/workspace/TheShapesOfStories: claude-code-tsos
+~/workspace/sports_trading: claude-code-sports-trading

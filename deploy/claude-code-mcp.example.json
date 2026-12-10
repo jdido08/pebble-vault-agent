@@ -1,0 +1,5 @@
+{
+  "type": "http",
+  "url": "http://myhost.example-tailnet.ts.net:8765/mcp",
+  "headersHelper": "/home/user/workspace/vault-mcp/deploy/vault-mcp-headers.sh"
+}

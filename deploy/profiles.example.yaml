@@ -1,0 +1,73 @@
+# Example vault-mcp profiles. The live file is /etc/vault-mcp/profiles.yaml (never committed).
+# Deny always wins: global_deny > read_deny > read_allow. Entries are folders ("Ideas/") or notes
+# ("about-me/profile.md"), cover everything below them, and match ignoring case. "/" is the whole vault.
+
+# Added to the built-in .git/, .obsidian/, .trash/. No profile can read or write these.
+global_deny: ["Personal/"]
+
+# Tool calls a minute per agent, on every listener (default 120). An agent can override it with its
+# own calls_per_minute.
+# calls_per_minute: 120
+
+# Deleting (delete_note). Every agent may delete in its own folder, agents/<name>/. An agent with
+# delete_allow (below) may also delete there, but only notes some agent created through vault-mcp: notes
+# John wrote stay his unless johns_notes covers them. Every delete is its own git commit with a reason.
+delete:
+  protected: ["About Me/", "AGENTS.md", "index.md", "wiki/"]   # nobody deletes these (this is the default)
+  johns_notes: []      # folders where notes John wrote may be deleted too ("all": everywhere not protected)
+  per_call: 5          # notes one delete_note call may delete (default 5)
+  per_day: 20          # notes an agent may delete outside its own folder in any 24 hours (default 20)
+
+# Moving and renaming (move_note). Every agent may move notes within its own folder. An agent with
+# move_allow (below) may also move notes there, both ends covered, but only notes some agent created (notes
+# John wrote stay put unless johns_notes covers them). Links to a moved note are updated across the vault,
+# and each move is one git commit with a reason.
+move:
+  protected: ["About Me/", "AGENTS.md", "index.md", "wiki/"]   # nothing moves out of or into these (default)
+  johns_notes: []      # folders where notes John wrote may be moved too ("all": everywhere not protected)
+  per_call: 10         # notes one move_note call may move (default 10)
+  per_day: 50          # notes an agent may move outside its own folder in any 24 hours (default 50)
+
+agents:
+  harold:
+    tailnet_ips: ["100.64.0.20"]     # identified by its tailnet address instead of a token
+    read_allow: ["/"]
+    write: ["agents/harold/**", "agents/inbox/**"]
+
+  claude-code:                       # identified by its token in tokens.yaml (`vault-mcp token issue claude-code`)
+    read_allow: all                  # "all": the whole vault (global_deny still applies)
+    write_allow: ["agents/claude-code/", "agents/inbox/"]   # phase 6: create/append/edit here (implies read)
+    log_admin: true                  # may call admin_read_log (tailnet listener, with its token only)
+
+  duet:                              # Claude Duet, by OAuth (phase 3): signs in with GitHub as you
+    # Exact redirect URIs whose OAuth clients sign in as this agent. Nothing else can register.
+    oauth_redirect_uris: ["https://claude.ai/api/mcp/auth_callback"]
+    read_allow: ["AGENTS.md", "about-me/", "TODOs/", "Ideas/", "agents/inbox/"]
+    write: []
+
+  claude-ai:                         # every Claude surface (claude.ai's connector, a CIMD client)
+    oauth_client_ids: ["https://claude.ai/oauth/mcp-oauth-client-metadata"]
+    read_allow: all
+    write_allow: all
+    # Readable but never writable: the other agents' own folders (agents/inbox/ stays writable).
+    write_deny: ["agents/claude-code/", "agents/claude-code-tsos/", "agents/claude-code-sports-trading/",
+                 "agents/harold/", "agents/muse/", "agents/digests/"]
+    global_deny_read_exempt: ["Personal/"]   # may read Personal/ (never write it); every other agent still can't
+    delete_allow: all                # may delete agent-created notes anywhere it can write (protected excepted)
+    # delete_per_day: 20             # overrides delete: per_day for this agent
+    move_allow: all                  # may move agent-created notes anywhere it can write (protected excepted)
+    # move_per_day: 50               # overrides move: per_day for this agent
+    write: []
+
+  claude-code-tsos:                  # Claude Code sessions in ~/workspace/TheShapesOfStories (and its worktrees)
+    read_allow: ["AGENTS.md", "index.md", "wiki/", "about-me/", "TODOs/", "Archive/The Shape of Stories/", "agents/inbox/"]
+    write_allow: ["agents/claude-code-tsos/", "agents/inbox/"]
+
+  claude-code-sports-trading:        # Claude Code sessions in ~/workspace/sports_trading (and its worktrees)
+    read_allow: ["AGENTS.md", "index.md", "wiki/", "about-me/", "TODOs/", "agents/inbox/"]
+    write_allow: ["agents/claude-code-sports-trading/", "agents/inbox/"]
+
+  muse:                              # Meta AI's Muse, by OAuth (phase 5): signs in with GitHub as you, like duet
+    oauth_redirect_uris: ["https://agent.meta.ai/api/hatch/oauth/callback"]
+    read_allow: ["AGENTS.md", "index.md", "wiki/", "about-me/"]
+    write_allow: ["agents/muse/", "TODOs/"]   # writing TODOs/ also lets it read TODOs/

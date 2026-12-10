@@ -1,0 +1,19 @@
+# ~/.config/systemd/user/pebble-receiver.service
+[Unit]
+Description=Pebble Index webhook receiver (ring -> vault -> Claude Code)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/workspace/pebble-agent/receiver.py
+WorkingDirectory=%h/workspace/pebble-agent
+Environment=PEBBLE_PORT=8790
+Environment=PEBBLE_RUN_CLAUDE=1
+Environment=PEBBLE_CLAUDE_TIMEOUT=1200
+Environment=PEBBLE_WORKERS=2
+EnvironmentFile=-%h/.config/pebble-agent/ntfy.env
+Environment=PATH=%h/.npm-global/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
